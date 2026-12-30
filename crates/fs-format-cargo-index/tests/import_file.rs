@@ -90,11 +90,9 @@ fn y1_the_yank_state_of_the_old_index_becomes_yank_lines() {
             Row::new("fs-lib-a", "0.2.0", "a2").line()
         ),
     )]);
-    let yanks = fs_format_cargo_index::yanks_from_index(
-        &index,
-        "eab685cd24414fc1c390af941019cb4df5279b08",
-    )
-    .expect("yanks");
+    let yanks =
+        fs_format_cargo_index::yanks_from_index(&index, "eab685cd24414fc1c390af941019cb4df5279b08")
+            .expect("yanks");
     assert_eq!(yanks.len(), 1);
     assert_eq!(
         (yanks[0].name.as_str(), yanks[0].version.as_str()),

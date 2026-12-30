@@ -39,8 +39,10 @@ fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<String, String>) -> Result<(
         let rel = path
             .strip_prefix(base)
             .map_err(|e| e.to_string())?
-            .to_string_lossy()
-            .into_owned();
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/"); // the index names its files with `/` on every system
         let kind = std::fs::symlink_metadata(&path)
             .map_err(|e| format!("{}: {e}", path.display()))?
             .file_type();
