@@ -140,12 +140,12 @@ fn one(
         }
     }
     let signer = attest.verified(rel, asset)?;
-    if !lists.accepts(&signer) {
+    let Some(commit) = lists.accepted_commit(&signer) else {
         return Err(format!(
             "the signer {} at {} is not an accepted release workflow",
             signer.workflow, signer.commit
         ));
-    }
+    };
     let bytes = files
         .bytes(&asset.name, &asset.version)
         .ok_or("the .crate file is missing")?;
@@ -180,7 +180,7 @@ fn one(
         }
     }
     row.yanked = Lists::has(&lists.yanks, &asset.name, &asset.version);
-    Ok((row, signer.commit))
+    Ok((row, commit.to_ascii_lowercase()))
 }
 
 /// First come, first owned; a transfer line moves the name from the listed version on.

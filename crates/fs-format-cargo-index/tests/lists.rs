@@ -264,3 +264,25 @@ fn l4_no_accepted_workflow_means_no_signer_and_a_broken_list_means_no_file() {
     assert!(report.files.is_empty(), "{report:?}");
     assert!(report.red["(lists)"].contains("pinned twice"), "{report:?}");
 }
+
+/// The commit that goes into the provenance is the list's own lower-case sha, not the spelling the verifier gave (the class file wants lower case).
+#[test]
+fn l5_the_provenance_holds_the_accepted_lower_case_commit() {
+    let upper = Signer {
+        workflow: SIGNER_WORKFLOW.into(),
+        commit: SIGNER_COMMIT.to_ascii_uppercase().replace('5', "A"),
+    };
+    let mut lists = support::lists();
+    lists.accepted[0].sha = "a".repeat(40);
+    let report = run(upper, &lists);
+    assert_eq!(report.red, BTreeMap::new());
+    let class = report.classes.values().next().expect("a class");
+    assert_eq!(
+        *class,
+        fs_format_cargo_index::Class::Attested {
+            repository: "FreeSynergy-Net/fs-lib-a".into(),
+            tag: "v0.1.0".into(),
+            signer_commit: "a".repeat(40),
+        }
+    );
+}

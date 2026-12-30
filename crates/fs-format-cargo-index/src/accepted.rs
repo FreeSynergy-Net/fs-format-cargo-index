@@ -170,11 +170,13 @@ impl Lists {
         Ok(())
     }
 
-    /// Whether the signer an attestation names is one of the accepted workflows at exactly the accepted commit. An empty list accepts nobody.
+    /// The accepted commit (the list's own lower-case sha) when the signer an attestation names is one of the accepted workflows at exactly
+    /// that commit; `None` otherwise. An empty list accepts nobody.
     #[must_use]
-    pub fn accepts(&self, signer: &Signer) -> bool {
+    pub fn accepted_commit(&self, signer: &Signer) -> Option<&str> {
         self.accepted
             .iter()
-            .any(|w| w.workflow() == signer.workflow && w.sha.eq_ignore_ascii_case(&signer.commit))
+            .find(|w| w.workflow() == signer.workflow && w.sha.eq_ignore_ascii_case(&signer.commit))
+            .map(|w| w.sha.as_str())
     }
 }
