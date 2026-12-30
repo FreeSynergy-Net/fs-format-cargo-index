@@ -3,8 +3,34 @@
 use std::collections::BTreeMap;
 use std::io::Write;
 
-use fs_format_cargo_index::{CrateFiles, ImportRow, Row};
+use fs_format_cargo_index::{AcceptedWorkflow, CrateFiles, ImportRow, Lists, Row, Signer};
 use sha2::{Digest, Sha256};
+
+/// The signer every attestation of the fixtures names, and the lists that accept it (a run with the default, empty lists accepts no signer).
+pub const SIGNER_WORKFLOW: &str = "FreeSynergy-Net/fs-tool-release/.github/workflows/release.yml";
+pub const SIGNER_COMMIT: &str = "5555555555555555555555555555555555555555";
+
+pub fn signer() -> Signer {
+    Signer {
+        workflow: SIGNER_WORKFLOW.to_string(),
+        commit: SIGNER_COMMIT.to_string(),
+    }
+}
+
+pub fn lists() -> Lists {
+    Lists {
+        signer_org: "FreeSynergy-Net".to_string(),
+        accepted: vec![AcceptedWorkflow::new(
+            "FreeSynergy-Net",
+            "FreeSynergy-Net/fs-tool-release",
+            ".github/workflows/release.yml",
+            "v1",
+            SIGNER_COMMIT,
+        )
+        .expect("an accepted workflow")],
+        ..Lists::default()
+    }
+}
 
 pub struct Folder(pub BTreeMap<(String, String), Vec<u8>>);
 impl CrateFiles for Folder {

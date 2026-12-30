@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use fs_format_cargo_index::{
     generate, path_of, sha256_hex, Asset, Attestations, Lists, Release, Releases, RepoFacts, Row,
+    Signer,
 };
 use support::{crate_bytes_with, Folder};
 
@@ -20,7 +21,6 @@ impl fs_format_cargo_index::SecurityNames for NoSecurity {
     }
 }
 
-const SIGNER_COMMIT: &str = "5555555555555555555555555555555555555555";
 struct World(Vec<Release>);
 impl Releases for World {
     fn all(&self) -> Vec<Release> {
@@ -29,8 +29,8 @@ impl Releases for World {
 }
 struct Verdict(Result<(), String>);
 impl Attestations for Verdict {
-    fn verified(&self, _: &Release, _: &Asset) -> Result<String, String> {
-        self.0.clone().map(|()| SIGNER_COMMIT.to_string())
+    fn verified(&self, _: &Release, _: &Asset) -> Result<Signer, String> {
+        self.0.clone().map(|()| support::signer())
     }
 }
 
@@ -86,7 +86,7 @@ fn a1_a_new_attested_row_carries_rust_version_links_and_the_requirement_forms() 
     let extra = "rust-version = \"1.85\"\nlinks = \"native\"\n";
     let deps = "tilde = \"~1.2\"\nstar = \"*\"\ncaret = \"1\"\nexact = \"=2.4.0\"";
     let (world, crates) = one_release(extra, deps);
-    let (row, red) = run(&world, &crates, &Verdict(Ok(())), &Lists::default());
+    let (row, red) = run(&world, &crates, &Verdict(Ok(())), &support::lists());
     let row = row.expect("a row");
     assert!(red.is_empty(), "{red:?}");
     assert_eq!(row.rust_version.as_deref(), Some("1.85"));
@@ -117,7 +117,7 @@ fn a2_a_failed_floor_is_named_in_the_report() {
         &world,
         &crates,
         &Verdict(Err("the signer is not an accepted workflow".into())),
-        &Lists::default(),
+        &support::lists(),
     );
     assert!(row.is_none());
     assert!(
@@ -130,24 +130,23 @@ fn a2_a_failed_floor_is_named_in_the_report() {
 fn a3_a_dependency_from_a_third_registry_is_refused_unless_it_is_listed() {
     let deps = "other = { version = \"2\", registry-index = \"https://example.invalid/index\" }";
     let (world, crates) = one_release("", deps);
-    let (row, red) = run(&world, &crates, &Verdict(Ok(())), &Lists::default());
+    let (row, red) = run(&world, &crates, &Verdict(Ok(())), &support::lists());
     assert!(row.is_none());
     assert!(red[REPO].contains("not allowed"), "{red:?}");
     let allowed = Lists {
         allowed_registries: vec!["https://EXAMPLE.invalid/index/".into()],
-        ..Lists::default()
+        ..support::lists()
     };
     let (row, red) = run(&world, &crates, &Verdict(Ok(())), &allowed);
     assert!(row.is_some() && red.is_empty(), "{red:?}");
 }
 
-/// Our registries as `data/registry-address.toml` gives them (the same function the tool data uses).
+/// Our registries as `data/registry-address.toml` gives them: the old git index and the sparse form of the new one.
 fn own_registries() -> Vec<String> {
-    fs_format_cargo_index::parse_registry_address(
-        "changed_by = \"rows\"\n[[registry]]\nurl = \"https://repository.freesynergy.net/crates\"\n[[old-registry]]\nurl = \"https://github.com/FreeSynergy-Net/fs-crates\"\n",
-    )
-    .expect("addresses")
-    .own_registries()
+    vec![
+        "https://github.com/FreeSynergy-Net/fs-crates".to_string(),
+        "sparse+https://repository.freesynergy.net/crates/".to_string(),
+    ]
 }
 
 #[test]
@@ -161,7 +160,7 @@ fn a4_our_registry_in_another_spelling_is_still_ours_and_written_without_registr
         let (world, crates) = one_release("", &deps);
         let lists = Lists {
             own_registries: own_registries(),
-            ..Lists::default()
+            ..support::lists()
         };
         let (row, red) = run(&world, &crates, &Verdict(Ok(())), &lists);
         assert!(red.is_empty(), "{spelled}: {red:?}");
@@ -176,7 +175,7 @@ fn a5_bytes_that_do_not_hash_to_the_attested_digest_give_no_row() {
         ("fs-lib-a".into(), "0.1.0".into()),
         crate_bytes_with("fs-lib-a", "0.1.0", "", "serde = \"1\""),
     );
-    let (row, red) = run(&world, &crates, &Verdict(Ok(())), &Lists::default());
+    let (row, red) = run(&world, &crates, &Verdict(Ok(())), &support::lists());
     assert!(row.is_none());
     assert!(red[REPO].contains("not the attested"), "{red:?}");
 }
@@ -189,11 +188,11 @@ fn a5_a_changed_address_in_the_data_changes_which_registry_is_ours() {
     // the data names another address: the old spelling is then NOT ours any more (judged like a foreign registry, refused)
     let moved = Lists {
         own_registries: vec!["sparse+https://elsewhere.invalid/crates/".to_string()],
-        ..Lists::default()
+        ..support::lists()
     };
     let (row, red) = run(&world, &crates, &Verdict(Ok(())), &moved);
     assert!(row.is_none() && !red.is_empty(), "{red:?}");
     // no own registry at all (no data): nothing is guessed from a constant
-    let (row, red) = run(&world, &crates, &Verdict(Ok(())), &Lists::default());
+    let (row, red) = run(&world, &crates, &Verdict(Ok(())), &support::lists());
     assert!(row.is_none() && !red.is_empty(), "{red:?}");
 }

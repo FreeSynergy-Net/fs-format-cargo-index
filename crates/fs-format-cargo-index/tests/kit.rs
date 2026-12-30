@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use fs_format_cargo_index::{
     generate, path_of, Asset, Attestations, CrateFiles, Lists, Release, Releases, RepoFacts, Row,
-    Transfer,
+    Signer, Transfer,
 };
 use support::{crate_bytes, Folder};
 
@@ -21,7 +21,6 @@ impl fs_format_cargo_index::SecurityNames for NoSecurity {
     }
 }
 
-const SIGNER_COMMIT: &str = "5555555555555555555555555555555555555555";
 struct World(Vec<Release>);
 impl Releases for World {
     fn all(&self) -> Vec<Release> {
@@ -30,8 +29,8 @@ impl Releases for World {
 }
 struct AllValid;
 impl Attestations for AllValid {
-    fn verified(&self, _: &Release, _: &Asset) -> Result<String, String> {
-        Ok(SIGNER_COMMIT.to_string())
+    fn verified(&self, _: &Release, _: &Asset) -> Result<Signer, String> {
+        Ok(support::signer())
     }
 }
 
@@ -74,7 +73,7 @@ fn files(
         &AllValid,
         crates,
         &NoSecurity,
-        &Lists::default(),
+        &support::lists(),
         previous,
     )
     .files
@@ -134,7 +133,7 @@ fn k2_a_row_that_exists_with_another_checksum_is_red_and_the_repo_is_named() {
         &AllValid,
         &crates,
         &NoSecurity,
-        &Lists::default(),
+        &support::lists(),
         &previous,
     );
     assert!(
@@ -167,7 +166,7 @@ fn k3_a_second_repo_for_a_name_is_red_and_a_transfer_line_moves_the_name() {
         &AllValid,
         &crates,
         &NoSecurity,
-        &Lists::default(),
+        &support::lists(),
         &BTreeMap::new(),
     );
     assert!(
@@ -185,7 +184,7 @@ fn k3_a_second_repo_for_a_name_is_red_and_a_transfer_line_moves_the_name() {
             to: "FreeSynergy-Net/fs-lib-b".into(),
             from_version: "0.2.0".into(),
         }],
-        ..Lists::default()
+        ..support::lists()
     };
     let moved = generate(
         &world,

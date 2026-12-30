@@ -36,6 +36,10 @@ pub fn generate(
     previous: &BTreeMap<(String, String), Row>,
 ) -> Report {
     let mut report = Report::default();
+    if let Err(why) = lists.check() {
+        report.red.insert("(lists)".into(), why);
+        return report;
+    }
     let mut releases = world.all();
     releases.sort_by(|a, b| {
         (a.attested_at, a.repo.id, &a.tag).cmp(&(b.attested_at, b.repo.id, &b.tag))
@@ -135,7 +139,13 @@ fn one(
             Some(_) => {}
         }
     }
-    let signer_commit = attest.verified(rel, asset)?;
+    let signer = attest.verified(rel, asset)?;
+    if !lists.accepts(&signer) {
+        return Err(format!(
+            "the signer {} at {} is not an accepted release workflow",
+            signer.workflow, signer.commit
+        ));
+    }
     let bytes = files
         .bytes(&asset.name, &asset.version)
         .ok_or("the .crate file is missing")?;
@@ -170,7 +180,7 @@ fn one(
         }
     }
     row.yanked = Lists::has(&lists.yanks, &asset.name, &asset.version);
-    Ok((row, signer_commit))
+    Ok((row, signer.commit))
 }
 
 /// First come, first owned; a transfer line moves the name from the listed version on.

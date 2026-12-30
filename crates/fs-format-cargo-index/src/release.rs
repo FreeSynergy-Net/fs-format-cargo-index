@@ -53,12 +53,21 @@ pub trait Releases {
 
 /// Whether one asset has a valid attestation (signer, source ref, commit, digest: all floors of 17.2 behind this one question).
 pub trait Attestations {
-    /// `Ok` only when every floor holds; it carries the 40-hex commit of the signer workflow that attested the asset (it goes into the provenance of
-    /// the class file). The `Err` names the floor that failed.
+    /// `Ok` with the signer the attestation names (the generator compares it with the accepted list itself: an implementation that is too lax
+    /// gets no row through). The `Err` names the floor that failed.
     ///
     /// # Errors
     /// The failed floor, in words, for the run report.
-    fn verified(&self, release: &Release, asset: &Asset) -> Result<String, String>;
+    fn verified(&self, release: &Release, asset: &Asset) -> Result<Signer, String>;
+}
+
+/// The signer workflow an attestation names: `<repo>/<path>` and the 40-hex commit it ran at (the commit goes into the provenance of the class file).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Signer {
+    /// `<repo>/<path>` of the signer workflow.
+    pub workflow: String,
+    /// The 40-hex commit of the signer workflow.
+    pub commit: String,
 }
 
 /// One version named in a data list (a yank or a skip) with the reason a human gave.
@@ -92,6 +101,15 @@ pub trait SecurityNames {
     fn lists(&self, name: &str, repo_slug: &str) -> bool;
 }
 
+/// A name that only one repo may carry (security-listed names).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PinnedOwner {
+    /// Crate name.
+    pub name: String,
+    /// The repo (`Owner/name`) that carries it.
+    pub repo: String,
+}
+
 /// The data lists the floors let a human change (each change needs two advisor rows; read from origin/main by the command).
 #[derive(Clone, Debug, Default)]
 pub struct Lists {
@@ -106,7 +124,11 @@ pub struct Lists {
     /// Registries that count as OURS (from `data/registry-address.toml`; empty: none, a dependency that names our registry is then judged like a foreign one).
     pub own_registries: Vec<String>,
     /// Security names and the one repo that may carry each (`data/crate-owners-pinned.toml`).
-    pub pinned: Vec<crate::data_lists::PinnedOwner>,
+    pub pinned: Vec<PinnedOwner>,
+    /// The organization every accepted signer repo must belong to (an input: empty accepts no signer).
+    pub signer_org: String,
+    /// The release workflows that may sign attestations (empty: no signer is accepted).
+    pub accepted: Vec<crate::accepted::AcceptedWorkflow>,
     /// Foreign registries a NEW row may name besides crates.io (the `allowed-sources` list as data); a dependency from any other registry is refused.
     pub allowed_registries: Vec<String>,
 }
