@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["crates/fs-format-cargo-index"]
+
+[workspace.package]
+version = "0.0.1"
+authors = ["FreeSynergy <support@freesynergy.net>"]
+repository = "https://github.com/FreeSynergy-Net/fs-format-cargo-index"
+edition = "2021"
+license = "MIT OR Apache-2.0"
